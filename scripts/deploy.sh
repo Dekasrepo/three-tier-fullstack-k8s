@@ -7,8 +7,7 @@
 # Make executable: chmod +x scripts/deploy.sh
 # ============================================
 
-deploy_app() {
-set -e
+set -euo pipefail
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -16,7 +15,7 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
-K8S_DIR="./k8s"
+K8S_DIR="./k8"
 NAMESPACE="user-app"
 SKIP_MINIKUBE=false
 WATCH_PODS=false
@@ -95,42 +94,46 @@ if [ "$SKIP_MINIKUBE" = false ]; then
 fi
 
 echo -e "${YELLOW}Step 1/12:${NC} Creating namespace..."
-kubectl apply -f "$K8S_DIR/01-namespace.yaml"
+kubectl apply -f "$K8S_DIR/01-namespace.yml"
 echo -e "${GREEN}✓ Namespace created/updated${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 2/12:${NC} Deploying ConfigMap..."
-kubectl apply -f "$K8S_DIR/02-configmap.yaml"
+kubectl apply -f "$K8S_DIR/02-configmap.yml"
 echo -e "${GREEN}✓ ConfigMap deployed${NC}"
 echo ""
 
-echo -e "${YELLOW}Step 3/12:${NC} Deploying Secret..."
-kubectl apply -f "$K8S_DIR/03-secret.yaml"
-echo -e "${GREEN}✓ Secret deployed${NC}"
+echo -e "${YELLOW}Step 3/12:${NC} Checking application Secret..."
+if ! kubectl get secret user-app-secret -n "$NAMESPACE" >/dev/null 2>&1; then
+    echo -e "${RED}Error: user-app-secret is missing.${NC}"
+    echo "Set API_KEY and MONGO_URI, then run ./scripts/create-secret.sh."
+    exit 1
+fi
+echo -e "${GREEN}✓ Application Secret exists${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 4/12:${NC} Deploying TLS Secret..."
-if [ -f "$K8S_DIR/04-tls-secret.yaml" ]; then
-    kubectl apply -f "$K8S_DIR/04-tls-secret.yaml"
+if [ -f "$K8S_DIR/04-tls-secret.generated.yml" ]; then
+    kubectl apply -f "$K8S_DIR/04-tls-secret.generated.yml"
     echo -e "${GREEN}✓ TLS Secret deployed${NC}"
 else
-    echo -e "${YELLOW}⚠ TLS Secret not found. Run ./setup-tls.sh first${NC}"
-    echo "  Continuing without TLS..."
+    echo -e "${YELLOW}TLS Secret not found. Run ./scripts/setup-tls.sh first.${NC}"
+    echo "Continuing without a TLS Secret; HTTPS ingress will not be ready."
 fi
 echo ""
 
 echo -e "${YELLOW}Step 5/12:${NC} Creating PersistentVolumeClaim for MongoDB..."
-kubectl apply -f "$K8S_DIR/05-mongodb-pvc.yaml"
+kubectl apply -f "$K8S_DIR/05-mongodb-pvc.yml"
 echo -e "${GREEN}✓ PVC created${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 6/12:${NC} Deploying MongoDB..."
-kubectl apply -f "$K8S_DIR/06-mongodb-deployment.yaml"
+kubectl apply -f "$K8S_DIR/06-mongodb-deployment.yml"
 echo -e "${GREEN}✓ MongoDB Deployment created${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 7/12:${NC} Creating MongoDB Service..."
-kubectl apply -f "$K8S_DIR/07-mongodb-service.yaml"
+kubectl apply -f "$K8S_DIR/07-mongodb-service.yml"
 echo -e "${GREEN}✓ MongoDB Service created${NC}"
 echo ""
 
@@ -140,12 +143,12 @@ echo -e "${GREEN}✓ MongoDB is ready${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 8/12:${NC} Deploying Backend API..."
-kubectl apply -f "$K8S_DIR/08-backend-deployment.yaml"
+kubectl apply -f "$K8S_DIR/08-backend-deployment.yml"
 echo -e "${GREEN}✓ Backend Deployment created${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 9/12:${NC} Creating Backend Service..."
-kubectl apply -f "$K8S_DIR/09-backend-service.yaml"
+kubectl apply -f "$K8S_DIR/09-backend-service.yml"
 echo -e "${GREEN}✓ Backend Service created${NC}"
 echo ""
 
@@ -155,12 +158,12 @@ echo -e "${GREEN}✓ Backend is ready${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 10/12:${NC} Deploying Frontend..."
-kubectl apply -f "$K8S_DIR/10-frontend-deployment.yaml"
+kubectl apply -f "$K8S_DIR/10-frontend-deployment.yml"
 echo -e "${GREEN}✓ Frontend Deployment created${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 11/12:${NC} Creating Frontend Service..."
-kubectl apply -f "$K8S_DIR/11-frontend-service.yaml"
+kubectl apply -f "$K8S_DIR/11-frontend-service.yml"
 echo -e "${GREEN}✓ Frontend Service created${NC}"
 echo ""
 
@@ -170,7 +173,7 @@ echo -e "${GREEN}✓ Frontend is ready${NC}"
 echo ""
 
 echo -e "${YELLOW}Step 12/12:${NC} Deploying Ingress..."
-kubectl apply -f "$K8S_DIR/12-ingress.yaml"
+kubectl apply -f "$K8S_DIR/12-ingress.yml"
 echo -e "${GREEN}✓ Ingress created${NC}"
 echo ""
 
@@ -221,5 +224,4 @@ if [ "$WATCH_PODS" = true ]; then
     kubectl get pods -n "$NAMESPACE" -w
 fi
 
-echo -e "${GREEN}Deployment completed successfully!${NC}"
-}
+echo -e "${GREEN}Deployment completed successfully!${NC}"\n
