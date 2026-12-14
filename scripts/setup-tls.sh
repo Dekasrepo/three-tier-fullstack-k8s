@@ -16,7 +16,7 @@ GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
 
-DOMAIN=${1:-"jideka.com.ng"}
+DOMAIN=${1:-"your-local-hostname.test"}
 TLS_DIR="./tls"
 K8S_DIR="./k8"
 
