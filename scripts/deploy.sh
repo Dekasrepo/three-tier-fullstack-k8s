@@ -224,4 +224,4 @@ if [ "$WATCH_PODS" = true ]; then
     kubectl get pods -n "$NAMESPACE" -w
 fi
 
-echo -e "${GREEN}Deployment completed successfully!${NC}"\n
+echo -e "${GREEN}Deployment completed successfully!${NC}"
