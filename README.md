@@ -26,10 +26,10 @@ This project demonstrates how to deploy a full-stack application on Kubernetes w
 - Frontend: HTML/JavaScript user interface
 - Backend: Node.js REST API
 - Database: MongoDB with persistent storage
-- Secure Access: HTTPS with TLS certificates using mkcert
+- Secure Access: local HTTPS with TLS certificates using mkcert
 - All K8s Components: ConfigMap, Secret, PVC, Deployments, Services, Ingress
 
-Live Demo: https://jideka.com.ng (when deployed, use your own host name)
+Local demo host: configure your own hostname and local TLS certificate before testing. The mkcert certificate is locally trusted only on devices where its CA is installed; it is not a publicly trusted production certificate.
 
 ## 🏗️ Architecture
 
@@ -165,11 +165,26 @@ docker build -t njidekadocker/userapp.backend:latest .
 docker push njidekadocker/userapp.backend:latest .
 ```
 
-**3. Update Kubernetes Manifests** 
+**3. Create the Kubernetes application Secret**
+
+Do not commit Kubernetes Secret manifests or base64-encoded credentials. Base64 is encoding, not encryption. After creating the namespace, create the Secret from environment variables:
+
+```bash
+kubectl apply -f k8/01-namespace.yml
+
+export API_KEY="$(openssl rand -hex 32)"
+export MONGO_URI="mongodb://mongodb-service:27017/userdb"
+./scripts/create-secret.sh
+```
+
+Use a unique API key and your intended MongoDB connection string. Keep these values in a secure password manager or secret store; do not paste them into Git. For a production cluster, use an external secret manager and appropriate encryption-at-rest and access controls.
+
+**4. Update Kubernetes Manifests**
+ 
 
 (update with your own images from your docker repository)
 
-- Edit k8s/08-backend-deployment.yaml and k8s/10-frontend-deployment.yaml:
+- Edit k8/08-backend-deployment.yml and k8/10-frontend-deployment.yml:
 - Replace your-dockerhub-username with your Docker Hub username
 
 **4. Start Minikube**
@@ -249,10 +264,10 @@ Install dependencies
 npm install
 ```
 
-Test locally
-```
-export MONGO_URI=mongodb://localhost:27017/userdb
-export API_KEY=my-secret-api-key-12345
+Test locally. Supply a MongoDB connection string and a unique API key through environment variables; the application intentionally has no default credentials.
+```bash
+export MONGO_URI="mongodb://localhost:27017/userdb"
+export API_KEY="$(openssl rand -hex 32)"
 node server.js
 ```
 
@@ -311,6 +326,8 @@ Stores sensitive data (base64 encoded):
    - DB_PASSWORD: MongoDB password
    - API_KEY: Backend API authentication key
    - MONGO_URI: MongoDB connection string
+
+The Secret is created at runtime with `scripts/create-secret.sh`; no sample password or API key is stored in the repository.
 
 4. **TLS Secret (04-tls-secret.yml)**:
 Stores TLS certificates for HTTPS:
@@ -468,7 +485,7 @@ curl https://jideka.com.ng/api/users
 ```
 curl -X POST https://jideka.com.ng/api/users \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: my-secret-api-key-12345" \
+  -H "X-API-Key: ${API_KEY}" \
   -d '{"name":"Test User","email":"test@example.com","role":"admin"}'
 ```
 
@@ -506,10 +523,12 @@ kubectl describe configmap user-app-config -n user-app
 ```
 
 
-- Check Secret
+- Check that the Secret exists without printing its values:
+```bash
+kubectl get secret user-app-secret -n user-app
 ```
-kubectl get secret user-app-secret -n user-app -o yaml
-```
+
+Avoid using `kubectl get secret -o yaml` in shared terminals, logs, or screenshots because it displays encoded secret data.
 
 
 - Check TLS Secret
