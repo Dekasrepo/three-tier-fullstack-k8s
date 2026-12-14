@@ -11,10 +11,10 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - jideka.com.ng
+        - your-local-hostname.test
       secretName: user-app-tls-secret   # <-- TLS secret name
   rules:
-    - host: jideka.com.ng
+    - host: your-local-hostname.test
       http:
         paths:
           # Backend API routes
