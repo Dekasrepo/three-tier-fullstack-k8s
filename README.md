@@ -36,7 +36,7 @@ Local demo host: configure your own hostname and local TLS certificate before te
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                         User Browser                         │
-│                    https://jideka.com.ng                     │
+│                    https://your-local-hostname.test                     │
 └──────────────────────────┬──────────────────────────────────┘
                            │
                            ▼
@@ -68,7 +68,7 @@ Local demo host: configure your own hostname and local TLS certificate before te
 │  ┌──────────────┐ ┌────────────┐                            │
 │  │  ConfigMap    │ │  Secret    │                            │
 │  │  - MAX_USERS  │ │  - API_KEY │                            │
-│  │  - APP_NAME   │ │  - DB_PASS │                            │
+│  │  - APP_NAME   │ │  - MONGO_URI │                            │
 │  └───────────────┘ └────────────┘                            │
 │             │                                                 │
 │             │ connects to                                     │
@@ -176,7 +176,7 @@ cd ..
 
 **4. Update the image references**
 
-Edit `k8/08-backend-deployment.yml` and `k8/10-frontend-deployment.yml` to use the image names you pushed.
+Edit `k8/08-backend-deployment.yml` and `k8/10-frontend-deployment.yml` to use the image names you pushed. Also update the host in `k8/12-ingress.yml` to the same hostname you will use for the local TLS certificate.
 
 **5. Create the namespace and application Secret**
 
@@ -340,8 +340,8 @@ Stores TLS certificates for HTTPS:
 
 12. **Ingress (12-ingress.yml)**:
     Routes external HTTPS traffic:
-    - https://jideka.com.ng/api/* → Backend Service
-    - https://jideka.com.ng/* → Frontend Service
+    - https://your-local-hostname.test/api/* → Backend Service
+    - https://your-local-hostname.test/* → Frontend Service
     - TLS termination using mkcert certificates
 
 
@@ -375,17 +375,17 @@ kubectl describe ingress user-app-ingress -n user-app
 
 - Get configuration
 ```
-curl https://jideka.com.ng/api/config
+curl https://your-local-hostname.test/api/config
 ```
 
 - Get all users
 ```
-curl https://jideka.com.ng/api/users
+curl https://your-local-hostname.test/api/users
 ```
 
 - Create user
 ```
-curl -X POST https://jideka.com.ng/api/users \
+curl -X POST https://your-local-hostname.test/api/users \
   -H "Content-Type: application/json" \
   -H "X-API-Key: ${API_KEY}" \
   -d '{"name":"Test User","email":"test@example.com","role":"admin"}'
@@ -393,7 +393,7 @@ curl -X POST https://jideka.com.ng/api/users \
 
 - Get statistics
 ```
-curl https://jideka.com.ng/api/stats
+curl https://your-local-hostname.test/api/stats
 ```
 
 
