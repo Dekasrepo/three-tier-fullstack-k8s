@@ -117,8 +117,9 @@ if [ -f "$K8S_DIR/04-tls-secret.generated.yml" ]; then
     kubectl apply -f "$K8S_DIR/04-tls-secret.generated.yml"
     echo -e "${GREEN}✓ TLS Secret deployed${NC}"
 else
-    echo -e "${YELLOW}TLS Secret not found. Run ./scripts/setup-tls.sh first.${NC}"
-    echo "Continuing without a TLS Secret; HTTPS ingress will not be ready."
+    echo -e "${RED}Error: generated TLS Secret is missing.${NC}"
+    echo "Run ./scripts/setup-tls.sh with your local hostname, then retry."
+    exit 1
 fi
 echo ""
 
