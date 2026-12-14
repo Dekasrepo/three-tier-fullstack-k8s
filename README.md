@@ -216,6 +216,7 @@ kubectl apply -f k8/08-backend-deployment.yml
 kubectl apply -f k8/09-backend-service.yml
 kubectl apply -f k8/10-frontend-deployment.yml
 kubectl apply -f k8/11-frontend-service.yml
+kubectl apply -f k8/04-tls-secret.generated.yml
 kubectl apply -f k8/12-ingress.yml
 ```
 Or use the deployment script
@@ -315,14 +316,14 @@ Stores non-sensitive configuration:
    - ENVIRONMENT: production/development
    - DEFAULT_ROLE: Default user role
 
-3. **Secret (03-secret.yml)**: 
-Stores sensitive data (base64 encoded):
+3. **Application Secret**:
 
-   - DB_PASSWORD: MongoDB password
-   - API_KEY: Backend API authentication key
-   - MONGO_URI: MongoDB connection string
+Stores the runtime values required by the backend:
 
-The Secret is created at runtime with `scripts/create-secret.sh`; no sample password or API key is stored in the current repository files.
+- `API_KEY`: Backend API authentication key
+- `MONGO_URI`: MongoDB connection string
+
+Create it with `scripts/create-secret.sh`. The generated Secret is not committed to Git. The sample credentials previously present in repository history should be treated as exposed: rotate any value reused in a running environment. Removing the manifest from the current branch does not erase it from Git history.
 
 4. **TLS Secret (04-tls-secret.yml)**:
 Stores TLS certificates for HTTPS:
@@ -357,112 +358,29 @@ Stores TLS certificates for HTTPS:
 
 
 ## 🔒 TLS/HTTPS Setup
-Why mkcert?
-mkcert creates locally-trusted development certificates without security warnings. Perfect for local Kubernetes development!
 
-**Step-by-Step TLS Setup**
+mkcert creates locally trusted development certificates. The certificate authority must be installed on every client device that needs to trust the certificate. It is not a publicly trusted certificate authority.
 
-**1. Install mkcert**
+Install mkcert, then generate the certificate and ignored Kubernetes Secret manifest:
 
-***Mac***
-```
+```bash
+# macOS
 brew install mkcert
 mkcert -install
+
+# From the repository root
+./scripts/setup-tls.sh your-local-hostname.test
 ```
 
-***Linux***
-```
-sudo apt install libnss3-tools
+The script creates the certificate files under `tls/` and writes `k8/04-tls-secret.generated.yml`. The generated manifest contains a private key and is excluded by `.gitignore`.
 
-curl -s https://api.github.com/repos/FiloSottile/mkcert/releases/latest \
-  | grep browser_download_url \
-  | grep linux-amd64 \
-  | cut -d '"' -f 4 \
-  | wget -qi -
+Deploy and verify the generated Secret:
 
-chmod +x mkcert-v*-linux-amd64
-sudo mv mkcert-v*-linux-amd64 /usr/local/bin/mkcert
-mkcert -install
-```
-
-**2. Generate Certificates**
-
-Generate cert for your domain
-```
-mkcert jideka.com.ng #(replace jideka.com.ng with your own domain name)
-```
-
-***Output:***
-
-Created a new certificate valid for the following names:
-- "jideka.com.ng"
-The certificate is at "./jideka.com.ng.pem"
-The key is at "./jideka.com.ng-key.pem"
-
-
-**3. Create Base64 Encoded Values**
-
-- Encode certificate (keep as single line)
-```
-cat jideka.com.ng.pem | base64 | tr -d '\n' > tls.crt.base64
-```
-
-- Encode key (keep as single line)
-```
-cat jideka.com.ng-key.pem | base64 | tr -d '\n' > tls.key.base64
-```
-
-**4. Create TLS Secret YAML**
-
-k8/04-tls-secret.generated.yml
-
-
-**5. Update Ingress with TLS**
-
-k8/12-ingress.yml
-
-
-**6. Deploy and Verify**
-
-- Deploy TLS secret
-```
-kubectl apply -f k8/04-tls-secret.yaml
-```
-
-- Verify secret
-```
+```bash
+kubectl apply -f k8/04-tls-secret.generated.yml
 kubectl get secret user-app-tls-secret -n user-app
-kubectl describe secret user-app-tls-secret -n user-app
-```
-
-- Deploy ingress
-```
-kubectl apply -f k8/12-ingress.yml
-```
-
-- Check ingress
-```
 kubectl describe ingress user-app-ingress -n user-app
 ```
-
-- Should show:
-TLS:
-user-app-tls-secret terminates jideka.com.ng
-
-
-**7. Test HTTPS**
-
-Test certificate
-```
-curl -v https://jideka.com.ng
-```
-
-- Should show:
-SSL connection using TLSv1.3
-Server certificate:
-subject: O=mkcert development certificate
-issuer: O=mkcert development CA
-
 
 **8. API Endpoints**
 
