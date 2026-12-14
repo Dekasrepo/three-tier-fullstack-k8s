@@ -11,9 +11,13 @@ app.use(cors());
 app.use(express.json());
 
 // MongoDB connection from environment variables
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/userdb';
-const DB_PASSWORD = process.env.DB_PASSWORD || 'defaultpassword';
-const API_KEY = process.env.API_KEY || 'default-api-key';
+const MONGO_URI = process.env.MONGO_URI;
+const API_KEY = process.env.API_KEY;
+
+if (!MONGO_URI || !API_KEY) {
+  console.error('Startup failed: MONGO_URI and API_KEY must be supplied through the runtime environment.');
+  process.exit(1);
+}
 
 // Configuration from ConfigMap
 const APP_NAME = process.env.APP_NAME || 'User Management System';
@@ -21,7 +25,6 @@ const MAX_USERS = parseInt(process.env.MAX_USERS) || 100;
 const DEFAULT_ROLE = process.env.DEFAULT_ROLE || 'user';
 
 console.log(`Starting ${APP_NAME}...`);
-console.log(`MongoDB URI: ${MONGO_URI}`);
 console.log(`Max Users: ${MAX_USERS}`);
 
 // Connect to MongoDB
