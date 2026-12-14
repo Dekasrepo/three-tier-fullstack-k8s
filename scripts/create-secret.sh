@@ -17,12 +17,13 @@ if ! kubectl get namespace "${NAMESPACE}" >/dev/null 2>&1; then
   exit 1
 fi
 
-# Values are passed directly from the process environment to kubectl.
-# The generated manifest is streamed to the API and is not written to disk.
-kubectl create secret generic "${SECRET_NAME}" \
-  --namespace "${NAMESPACE}" \
-  --from-literal=API_KEY="${API_KEY}" \
-  --from-literal=MONGO_URI="${MONGO_URI}" \
-  --dry-run=client -o yaml | kubectl apply -f -
+# Feed values through stdin rather than command-line arguments, and stream
+# the generated manifest directly to the Kubernetes API without writing it
+# to disk.
+printf 'API_KEY=%s\nMONGO_URI=%s\n' "${API_KEY}" "${MONGO_URI}" | \
+  kubectl create secret generic "${SECRET_NAME}" \
+    --namespace "${NAMESPACE}" \
+    --from-env-file=/dev/stdin \
+    --dry-run=client -o yaml | kubectl apply -f -
 
 echo "Kubernetes Secret '${SECRET_NAME}' applied in namespace '${NAMESPACE}'."
