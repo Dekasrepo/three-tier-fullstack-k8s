@@ -193,24 +193,15 @@ minikube start --cpus=4 --memory=4096
 minikube addons enable ingress
 ```
 
-**6. Generate TLS Certificates**
+**6. Generate local TLS certificates**
 
-Generate certificates for your domain
-```
-mkcert jideka.com.ng #replace with your domain name
-```
-This creates:
-- jideka.com.ng.pem (certificate)
-- jideka.com.ng-key.pem (private key)
+Generate the local development certificate and Kubernetes Secret manifest:
 
-**7. Create TLS Secret**
+```bash
+./scripts/setup-tls.sh your-local-hostname.test
+```
 
-Base64 encode the certificate and key
-```
-cat jideka.com.ng.pem | base64 > tls.crt.base64
-cat jideka.com.ng-key.pem | base64 > tls.key.base64
-```
-Use `scripts/setup-tls.sh` to generate the local TLS Secret manifest. The generated certificate is for local development only; do not use mkcert for a public production endpoint.
+The script creates `k8/04-tls-secret.generated.yml`. This file contains a private key and is ignored by Git. The mkcert CA must be trusted by each client device. Do not use mkcert certificates for a public production service.
 
 **8. Deploy to Kubernetes**
 
@@ -423,7 +414,7 @@ cat jideka.com.ng-key.pem | base64 | tr -d '\n' > tls.key.base64
 
 **4. Create TLS Secret YAML**
 
-k8/04-tls-secret.yml
+k8/04-tls-secret.generated.yml
 
 
 **5. Update Ingress with TLS**
@@ -435,7 +426,7 @@ k8/12-ingress.yml
 
 - Deploy TLS secret
 ```
-kubectl apply -f k8s/04-tls-secret.yaml
+kubectl apply -f k8/04-tls-secret.yaml
 ```
 
 - Verify secret
@@ -446,7 +437,7 @@ kubectl describe secret user-app-tls-secret -n user-app
 
 - Deploy ingress
 ```
-kubectl apply -f k8s/12-ingress.yaml
+kubectl apply -f k8/12-ingress.yml
 ```
 
 - Check ingress
