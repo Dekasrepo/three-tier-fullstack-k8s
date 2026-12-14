@@ -143,59 +143,55 @@ mkcert -install
 ```
 
 ## 🚀 Quick Start
-**1. Clone the Repository**
-```
-git clone https://github.com/your-username/user-management-k8s.git
-cd user-management-k8s
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/Dekasrepo/three-tier-fullstack-k8s.git
+cd three-tier-fullstack-k8s
 ```
 
-**2. Build Docker Images**
+**2. Start Minikube and enable Ingress**
 
-Build frontend (replace njidekadocker with your own docker username) 
+```bash
+minikube start --cpus=4 --memory=4096
+minikube addons enable ingress
 ```
+
+**3. Build and push the Docker images**
+
+Replace `njidekadocker` with your Docker Hub username.
+
+```bash
 cd frontend
-docker build -t njidekadocker/userapp.frontend:latest . 
+docker build -t njidekadocker/userapp.frontend:latest .
 docker push njidekadocker/userapp.frontend:latest
-```
-Build backend (replace njidekadocker with your own docker username) 
-```
+
 cd ../backend
 npm install
 docker build -t njidekadocker/userapp.backend:latest .
-docker push njidekadocker/userapp.backend:latest .
+docker push njidekadocker/userapp.backend:latest
+cd ..
 ```
 
-**3. Create the Kubernetes application Secret**
+**4. Update the image references**
 
-Do not commit Kubernetes Secret manifests or base64-encoded credentials. Base64 is encoding, not encryption. After creating the namespace, create the Secret from environment variables:
+Edit `k8/08-backend-deployment.yml` and `k8/10-frontend-deployment.yml` to use the image names you pushed.
+
+**5. Create the namespace and application Secret**
+
+Do not commit Kubernetes Secret manifests or base64-encoded credentials. Base64 is encoding, not encryption.
 
 ```bash
 kubectl apply -f k8/01-namespace.yml
-
 export API_KEY="$(openssl rand -hex 32)"
 export MONGO_URI="mongodb://mongodb-service:27017/userdb"
 ./scripts/create-secret.sh
 ```
 
-Use a unique API key and your intended MongoDB connection string. Keep these values in a secure password manager or secret store; do not paste them into Git. For a production cluster, use an external secret manager and appropriate encryption-at-rest and access controls.
-
-**4. Update Kubernetes Manifests**
- 
-
-(update with your own images from your docker repository)
-
-- Edit k8/08-backend-deployment.yml and k8/10-frontend-deployment.yml:
-- Replace your-dockerhub-username with your Docker Hub username
-
-**5. Start Minikube**
-```
-minikube start --cpus=4 --memory=4096
-minikube addons enable ingress
-```
+Use your intended MongoDB connection string. Keep the API key and connection string in a secure password manager or secret store; do not paste them into Git. For a production cluster, use an external secret manager and appropriate encryption-at-rest and access controls.
 
 **6. Generate local TLS certificates**
-
-Generate the local development certificate and Kubernetes Secret manifest:
 
 ```bash
 ./scripts/setup-tls.sh your-local-hostname.test
@@ -203,11 +199,11 @@ Generate the local development certificate and Kubernetes Secret manifest:
 
 The script creates `k8/04-tls-secret.generated.yml`. This file contains a private key and is ignored by Git. The mkcert CA must be trusted by each client device. Do not use mkcert certificates for a public production service.
 
-**8. Deploy to Kubernetes**
+**7. Deploy to Kubernetes**
 
-Apply the Kubernetes resources individually, after creating the application Secret and generating your local TLS Secret. Do not apply the TLS template file as-is.
+Apply the resources in order:
+
 ```bash
-kubectl apply -f k8/01-namespace.yml
 kubectl apply -f k8/02-configmap.yml
 kubectl apply -f k8/05-mongodb-pvc.yml
 kubectl apply -f k8/06-mongodb-deployment.yml
@@ -219,34 +215,27 @@ kubectl apply -f k8/11-frontend-service.yml
 kubectl apply -f k8/04-tls-secret.generated.yml
 kubectl apply -f k8/12-ingress.yml
 ```
-Or use the deployment script
-```
-chmod +x scripts/deploy.sh
+
+Or use the deployment script after creating the application Secret and TLS manifest:
+
+```bash
+chmod +x scripts/deploy.sh scripts/create-secret.sh scripts/setup-tls.sh
 ./scripts/deploy.sh
 ```
 
-**9. Configure DNS**
+**8. Configure local hostname resolution**
 
-Get Minikube IP
-```
+Get the Minikube IP:
+
+```bash
 minikube ip
 ```
 
-Add to /etc/hosts
-```
-sudo nano /etc/hosts
-```
+Add the IP and the hostname used when generating the certificate to your `/etc/hosts` file.
 
-Add this line (replace <MINIKUBE-IP>):
-```
-<MINIKUBE-IP> jideka.com.ng
-```
+**9. Access the application**
 
-**10. Access the Application**
-
-Open your browser: https://jideka.com.ng  (replace with your own host name)
-
-
+Open `https://your-local-hostname.test` using the hostname configured above.
 
 ## 📚 Detailed Setup
 
