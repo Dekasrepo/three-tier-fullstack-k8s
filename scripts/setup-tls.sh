@@ -143,4 +143,4 @@ echo ""
 openssl x509 -in "$TLS_DIR/${DOMAIN}.pem" -text -noout | grep -A2 "Validity"
 echo ""
 
-echo -e "${GREEN}TLS setup completed successfully!${NC}"\n
+echo -e "${GREEN}TLS setup completed successfully!${NC}"
