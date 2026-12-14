@@ -26,17 +26,17 @@ This project demonstrates how to deploy a full-stack application on Kubernetes w
 - Frontend: HTML/JavaScript user interface
 - Backend: Node.js REST API
 - Database: MongoDB with persistent storage
-- Secure Access: HTTPS with TLS certificates using mkcert
+- Secure Access: local HTTPS with TLS certificates using mkcert
 - All K8s Components: ConfigMap, Secret, PVC, Deployments, Services, Ingress
 
-Live Demo: https://jideka.com.ng (when deployed, use your own host name)
+Local demo host: configure your own hostname and local TLS certificate before testing. The mkcert certificate is locally trusted only on devices where its CA is installed; it is not a publicly trusted production certificate.
 
 ## 🏗️ Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                         User Browser                         │
-│                    https://jideka.com.ng                     │
+│                    https://your-local-hostname.test                     │
 └──────────────────────────┬──────────────────────────────────┘
                            │
                            ▼
@@ -68,7 +68,7 @@ Live Demo: https://jideka.com.ng (when deployed, use your own host name)
 │  ┌──────────────┐ ┌────────────┐                            │
 │  │  ConfigMap    │ │  Secret    │                            │
 │  │  - MAX_USERS  │ │  - API_KEY │                            │
-│  │  - APP_NAME   │ │  - DB_PASS │                            │
+│  │  - APP_NAME   │ │  - MONGO_URI │                            │
 │  └───────────────┘ └────────────┘                            │
 │             │                                                 │
 │             │ connects to                                     │
@@ -143,99 +143,99 @@ mkcert -install
 ```
 
 ## 🚀 Quick Start
-**1. Clone the Repository**
-```
-git clone https://github.com/your-username/user-management-k8s.git
-cd user-management-k8s
+
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/Dekasrepo/three-tier-fullstack-k8s.git
+cd three-tier-fullstack-k8s
 ```
 
-**2. Build Docker Images**
+**2. Start Minikube and enable Ingress**
 
-Build frontend (replace njidekadocker with your own docker username) 
-```
-cd frontend
-docker build -t njidekadocker/userapp.frontend:latest . 
-docker push njidekadocker/userapp.frontend:latest
-```
-Build backend (replace njidekadocker with your own docker username) 
-```
-cd ../backend
-npm install
-docker build -t njidekadocker/userapp.backend:latest .
-docker push njidekadocker/userapp.backend:latest .
-```
-
-**3. Update Kubernetes Manifests** 
-
-(update with your own images from your docker repository)
-
-- Edit k8s/08-backend-deployment.yaml and k8s/10-frontend-deployment.yaml:
-- Replace your-dockerhub-username with your Docker Hub username
-
-**4. Start Minikube**
-```
+```bash
 minikube start --cpus=4 --memory=4096
 minikube addons enable ingress
 ```
 
-**5. Generate TLS Certificates**
+**3. Build and push the Docker images**
 
-Generate certificates for your domain
-```
-mkcert jideka.com.ng #replace with your domain name
-```
-This creates:
-- jideka.com.ng.pem (certificate)
-- jideka.com.ng-key.pem (private key)
+Replace `njidekadocker` with your Docker Hub username.
 
-**6. Create TLS Secret**
+```bash
+cd frontend
+docker build -t njidekadocker/userapp.frontend:latest .
+docker push njidekadocker/userapp.frontend:latest
 
-Base64 encode the certificate and key
+cd ../backend
+npm install
+docker build -t njidekadocker/userapp.backend:latest .
+docker push njidekadocker/userapp.backend:latest
+cd ..
 ```
-cat jideka.com.ng.pem | base64 > tls.crt.base64
-cat jideka.com.ng-key.pem | base64 > tls.key.base64
-```
-Update k8s/04-tls-secret.yaml with the values gotten from the cat command above.
 
-Then deploy
+**4. Update the image references**
+
+Edit `k8/08-backend-deployment.yml` and `k8/10-frontend-deployment.yml` to use the image names you pushed. Also update the host in `k8/12-ingress.yml` to the same hostname you will use for the local TLS certificate.
+
+**5. Create the namespace and application Secret**
+
+Do not commit Kubernetes Secret manifests or base64-encoded credentials. Base64 is encoding, not encryption.
+
+```bash
+kubectl apply -f k8/01-namespace.yml
+export API_KEY="$(openssl rand -hex 32)"
+export MONGO_URI="mongodb://mongodb-service:27017/userdb"
+./scripts/create-secret.sh
 ```
-kubectl apply -f k8s/04-tls-secret.yaml
+
+Use your intended MongoDB connection string. Keep the API key and connection string in a secure password manager or secret store; do not paste them into Git. For a production cluster, use an external secret manager and appropriate encryption-at-rest and access controls.
+
+**6. Generate local TLS certificates**
+
+```bash
+./scripts/setup-tls.sh your-local-hostname.test
 ```
+
+The script creates `k8/04-tls-secret.generated.yml`. This file contains a private key and is ignored by Git. The mkcert CA must be trusted by each client device. Do not use mkcert certificates for a public production service.
 
 **7. Deploy to Kubernetes**
 
-Deploy all manifests
+Apply the resources in order:
+
+```bash
+kubectl apply -f k8/02-configmap.yml
+kubectl apply -f k8/05-mongodb-pvc.yml
+kubectl apply -f k8/06-mongodb-deployment.yml
+kubectl apply -f k8/07-mongodb-service.yml
+kubectl apply -f k8/08-backend-deployment.yml
+kubectl apply -f k8/09-backend-service.yml
+kubectl apply -f k8/10-frontend-deployment.yml
+kubectl apply -f k8/11-frontend-service.yml
+kubectl apply -f k8/04-tls-secret.generated.yml
+kubectl apply -f k8/12-ingress.yml
 ```
-kubectl apply -f k8s/
-```
-Or use the deployment script
-```
-chmod +x scripts/deploy.sh
+
+Or use the deployment script after creating the application Secret and TLS manifest:
+
+```bash
+chmod +x scripts/deploy.sh scripts/create-secret.sh scripts/setup-tls.sh
 ./scripts/deploy.sh
 ```
 
-**8. Configure DNS**
+**8. Configure local hostname resolution**
 
-Get Minikube IP
-```
+Get the Minikube IP:
+
+```bash
 minikube ip
 ```
 
-Add to /etc/hosts
-```
-sudo nano /etc/hosts
-```
+Add the IP and the hostname used when generating the certificate to your `/etc/hosts` file.
 
-Add this line (replace <MINIKUBE-IP>):
-```
-<MINIKUBE-IP> jideka.com.ng
-```
+**9. Access the application**
 
-**9. Access the Application**
-
-Open your browser: https://jideka.com.ng  (replace with your own host name)
-
-
+Open `https://your-local-hostname.test` using the hostname configured above.
 
 ## 📚 Detailed Setup
 
@@ -249,10 +249,10 @@ Install dependencies
 npm install
 ```
 
-Test locally
-```
-export MONGO_URI=mongodb://localhost:27017/userdb
-export API_KEY=my-secret-api-key-12345
+Test locally. Supply a MongoDB connection string and a unique API key through environment variables; the application intentionally has no default credentials.
+```bash
+export MONGO_URI="mongodb://localhost:27017/userdb"
+export API_KEY="$(openssl rand -hex 32)"
 node server.js
 ```
 
@@ -305,12 +305,14 @@ Stores non-sensitive configuration:
    - ENVIRONMENT: production/development
    - DEFAULT_ROLE: Default user role
 
-3. **Secret (03-secret.yml)**: 
-Stores sensitive data (base64 encoded):
+3. **Application Secret**:
 
-   - DB_PASSWORD: MongoDB password
-   - API_KEY: Backend API authentication key
-   - MONGO_URI: MongoDB connection string
+Stores the runtime values required by the backend:
+
+- `API_KEY`: Backend API authentication key
+- `MONGO_URI`: MongoDB connection string
+
+Create it with `scripts/create-secret.sh`. The generated Secret is not committed to Git. The sample credentials previously present in repository history should be treated as exposed: rotate any value reused in a running environment. Removing the manifest from the current branch does not erase it from Git history.
 
 4. **TLS Secret (04-tls-secret.yml)**:
 Stores TLS certificates for HTTPS:
@@ -338,143 +340,60 @@ Stores TLS certificates for HTTPS:
 
 12. **Ingress (12-ingress.yml)**:
     Routes external HTTPS traffic:
-    - https://jideka.com.ng/api/* → Backend Service
-    - https://jideka.com.ng/* → Frontend Service
+    - https://your-local-hostname.test/api/* → Backend Service
+    - https://your-local-hostname.test/* → Frontend Service
     - TLS termination using mkcert certificates
 
 
 
 ## 🔒 TLS/HTTPS Setup
-Why mkcert?
-mkcert creates locally-trusted development certificates without security warnings. Perfect for local Kubernetes development!
 
-**Step-by-Step TLS Setup**
+mkcert creates locally trusted development certificates. The certificate authority must be installed on every client device that needs to trust the certificate. It is not a publicly trusted certificate authority.
 
-**1. Install mkcert**
+Install mkcert, then generate the certificate and ignored Kubernetes Secret manifest:
 
-***Mac***
-```
+```bash
+# macOS
 brew install mkcert
 mkcert -install
+
+# From the repository root
+./scripts/setup-tls.sh your-local-hostname.test
 ```
 
-***Linux***
-```
-sudo apt install libnss3-tools
+The script creates the certificate files under `tls/` and writes `k8/04-tls-secret.generated.yml`. The generated manifest contains a private key and is excluded by `.gitignore`.
 
-curl -s https://api.github.com/repos/FiloSottile/mkcert/releases/latest \
-  | grep browser_download_url \
-  | grep linux-amd64 \
-  | cut -d '"' -f 4 \
-  | wget -qi -
+Deploy and verify the generated Secret:
 
-chmod +x mkcert-v*-linux-amd64
-sudo mv mkcert-v*-linux-amd64 /usr/local/bin/mkcert
-mkcert -install
-```
-
-**2. Generate Certificates**
-
-Generate cert for your domain
-```
-mkcert jideka.com.ng #(replace jideka.com.ng with your own domain name)
-```
-
-***Output:***
-
-Created a new certificate valid for the following names:
-- "jideka.com.ng"
-The certificate is at "./jideka.com.ng.pem"
-The key is at "./jideka.com.ng-key.pem"
-
-
-**3. Create Base64 Encoded Values**
-
-- Encode certificate (keep as single line)
-```
-cat jideka.com.ng.pem | base64 | tr -d '\n' > tls.crt.base64
-```
-
-- Encode key (keep as single line)
-```
-cat jideka.com.ng-key.pem | base64 | tr -d '\n' > tls.key.base64
-```
-
-**4. Create TLS Secret YAML**
-
-k8s/04-tls-secret.yaml
-
-
-**5. Update Ingress with TLS**
-
-k8s/12-ingress.yaml
-
-
-**6. Deploy and Verify**
-
-- Deploy TLS secret
-```
-kubectl apply -f k8s/04-tls-secret.yaml
-```
-
-- Verify secret
-```
+```bash
+kubectl apply -f k8/04-tls-secret.generated.yml
 kubectl get secret user-app-tls-secret -n user-app
-kubectl describe secret user-app-tls-secret -n user-app
-```
-
-- Deploy ingress
-```
-kubectl apply -f k8s/12-ingress.yaml
-```
-
-- Check ingress
-```
 kubectl describe ingress user-app-ingress -n user-app
 ```
-
-- Should show:
-TLS:
-user-app-tls-secret terminates jideka.com.ng
-
-
-**7. Test HTTPS**
-
-Test certificate
-```
-curl -v https://jideka.com.ng
-```
-
-- Should show:
-SSL connection using TLSv1.3
-Server certificate:
-subject: O=mkcert development certificate
-issuer: O=mkcert development CA
-
 
 **8. API Endpoints**
 
 - Get configuration
 ```
-curl https://jideka.com.ng/api/config
+curl https://your-local-hostname.test/api/config
 ```
 
 - Get all users
 ```
-curl https://jideka.com.ng/api/users
+curl https://your-local-hostname.test/api/users
 ```
 
 - Create user
 ```
-curl -X POST https://jideka.com.ng/api/users \
+curl -X POST https://your-local-hostname.test/api/users \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: my-secret-api-key-12345" \
+  -H "X-API-Key: ${API_KEY}" \
   -d '{"name":"Test User","email":"test@example.com","role":"admin"}'
 ```
 
 - Get statistics
 ```
-curl https://jideka.com.ng/api/stats
+curl https://your-local-hostname.test/api/stats
 ```
 
 
@@ -506,10 +425,12 @@ kubectl describe configmap user-app-config -n user-app
 ```
 
 
-- Check Secret
+- Check that the Secret exists without printing its values:
+```bash
+kubectl get secret user-app-secret -n user-app
 ```
-kubectl get secret user-app-secret -n user-app -o yaml
-```
+
+Avoid using `kubectl get secret -o yaml` in shared terminals, logs, or screenshots because it displays encoded secret data.
 
 
 - Check TLS Secret

@@ -63,3 +63,9 @@ coverage/
 # Kubernetes temporary files
 *.yaml.bak
 *.yml.bak
+# Generated Kubernetes application secrets (create with scripts/create-secret.sh)
+k8/03-secret.yml
+k8/03-secret.yaml
+
+# Generated TLS Secret manifest contains a private key
+k8/04-tls-secret.generated.yml

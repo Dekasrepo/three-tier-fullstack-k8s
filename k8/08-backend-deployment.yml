@@ -52,11 +52,6 @@ spec:
               key: DEFAULT_ROLE
         
         # Environment variables from Secret
-        - name: DB_PASSWORD
-          valueFrom:
-            secretKeyRef:
-              name: user-app-secret
-              key: DB_PASSWORD
         - name: API_KEY
           valueFrom:
             secretKeyRef:
