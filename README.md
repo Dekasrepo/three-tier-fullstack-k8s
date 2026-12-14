@@ -187,13 +187,13 @@ Use a unique API key and your intended MongoDB connection string. Keep these val
 - Edit k8/08-backend-deployment.yml and k8/10-frontend-deployment.yml:
 - Replace your-dockerhub-username with your Docker Hub username
 
-**4. Start Minikube**
+**5. Start Minikube**
 ```
 minikube start --cpus=4 --memory=4096
 minikube addons enable ingress
 ```
 
-**5. Generate TLS Certificates**
+**6. Generate TLS Certificates**
 
 Generate certificates for your domain
 ```
@@ -203,25 +203,29 @@ This creates:
 - jideka.com.ng.pem (certificate)
 - jideka.com.ng-key.pem (private key)
 
-**6. Create TLS Secret**
+**7. Create TLS Secret**
 
 Base64 encode the certificate and key
 ```
 cat jideka.com.ng.pem | base64 > tls.crt.base64
 cat jideka.com.ng-key.pem | base64 > tls.key.base64
 ```
-Update k8s/04-tls-secret.yaml with the values gotten from the cat command above.
+Use `scripts/setup-tls.sh` to generate the local TLS Secret manifest. The generated certificate is for local development only; do not use mkcert for a public production endpoint.
 
-Then deploy
-```
-kubectl apply -f k8s/04-tls-secret.yaml
-```
+**8. Deploy to Kubernetes**
 
-**7. Deploy to Kubernetes**
-
-Deploy all manifests
-```
-kubectl apply -f k8s/
+Apply the Kubernetes resources individually, after creating the application Secret and generating your local TLS Secret. Do not apply the TLS template file as-is.
+```bash
+kubectl apply -f k8/01-namespace.yml
+kubectl apply -f k8/02-configmap.yml
+kubectl apply -f k8/05-mongodb-pvc.yml
+kubectl apply -f k8/06-mongodb-deployment.yml
+kubectl apply -f k8/07-mongodb-service.yml
+kubectl apply -f k8/08-backend-deployment.yml
+kubectl apply -f k8/09-backend-service.yml
+kubectl apply -f k8/10-frontend-deployment.yml
+kubectl apply -f k8/11-frontend-service.yml
+kubectl apply -f k8/12-ingress.yml
 ```
 Or use the deployment script
 ```
@@ -229,7 +233,7 @@ chmod +x scripts/deploy.sh
 ./scripts/deploy.sh
 ```
 
-**8. Configure DNS**
+**9. Configure DNS**
 
 Get Minikube IP
 ```
@@ -246,7 +250,7 @@ Add this line (replace <MINIKUBE-IP>):
 <MINIKUBE-IP> jideka.com.ng
 ```
 
-**9. Access the Application**
+**10. Access the Application**
 
 Open your browser: https://jideka.com.ng  (replace with your own host name)
 
@@ -327,7 +331,7 @@ Stores sensitive data (base64 encoded):
    - API_KEY: Backend API authentication key
    - MONGO_URI: MongoDB connection string
 
-The Secret is created at runtime with `scripts/create-secret.sh`; no sample password or API key is stored in the repository.
+The Secret is created at runtime with `scripts/create-secret.sh`; no sample password or API key is stored in the current repository files.
 
 4. **TLS Secret (04-tls-secret.yml)**:
 Stores TLS certificates for HTTPS:
@@ -419,12 +423,12 @@ cat jideka.com.ng-key.pem | base64 | tr -d '\n' > tls.key.base64
 
 **4. Create TLS Secret YAML**
 
-k8s/04-tls-secret.yaml
+k8/04-tls-secret.yml
 
 
 **5. Update Ingress with TLS**
 
-k8s/12-ingress.yaml
+k8/12-ingress.yml
 
 
 **6. Deploy and Verify**
